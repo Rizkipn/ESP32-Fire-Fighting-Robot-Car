@@ -24,49 +24,11 @@ This document describes a student prototype built for a university Robotics cour
 project report, the wiring diagram, schematic, PCB layout, flowchart, firmware listings and test tables
 produced by the team.
 
-| Tag | Meaning |
-|-----|---------|
-| (Report) | Stated in the original project report |
-| (Derived) | Calculated by the documentation author from report data or firmware parameters |
-| (Note) | Engineering observation added during documentation review; not tested on the prototype |
-| [NEEDS INFORMATION] | Not available in the source material; to be confirmed by the team |
-
-Terminology: *fire-response* refers to the flame sensor, two servos, relay and pump. *Drive* refers to
-the Dabble-controlled L298N and four DC gearbox motors.
 
 ## 2. System Architecture
 
-### 2.1 Functional blocks
-
-```mermaid
-flowchart LR
-    subgraph Operator
-        PHONE["Smartphone<br/>Dabble gamepad"]
-    end
-    subgraph Controller
-        ESP["ESP32"]
-    end
-    subgraph Drive
-        DRV["L298N"] --> MOT["4x DC gearbox motors"]
-    end
-    subgraph FireResponse["Fire response"]
-        FLAME["IR flame sensor"]
-        S1["Servo 1: scan"]
-        S2["Servo 2: nozzle"]
-        RLY["Relay"] --> PUMP["Water pump"]
-    end
-    PHONE -- Bluetooth --> ESP
-    ESP -- "PWM + direction" --> DRV
-    FLAME -- "analog" --> ESP
-    ESP -- "PWM" --> S1
-    ESP -- "PWM" --> S2
-    ESP -- "digital" --> RLY
-```
-
-> [NEEDS INFORMATION] The report describes a single ESP32 (Report sections 1.2, 2.5, 3.1, 3.3). The
-> appendix contains two independent sketches whose GPIO assignments overlap (section 4.4), and the
-> schematic section shows two separate wiring diagrams. Either the final firmware merges both sketches
-> (not included in the report) or two ESP32 boards were used. This diagram shows the logical view only.
+### 2.1 Diagram blocks
+![clok diagram](image-2.png)
 
 ### 2.2 Subsystems and interfaces
 
@@ -87,7 +49,7 @@ flowchart LR
 | Servo 1, Servo 2 | ESP32 to servos | PWM | See 4.1 |
 | Relay | ESP32 to relay | Digital level | See 4.1 |
 
-### 2.3 Design rationale (Report, sections 2.2-2.8)
+### 2.3 Design rationale 
 
 - **Two servos.** Sweeping the sensor with Servo 1 searches an arc without rotating the chassis, which
   the report cites as saving battery energy. Servo 2 aims the spray at the detected bearing instead of
@@ -120,13 +82,12 @@ flowchart LR
 
 Mechanical guidance (Report, general): place the pump low or next to the tank to avoid air locks, and
 keep the battery holder low and central for a stable centre of gravity. Actual placement, tank volume,
-hose diameter and chassis dimensions of the prototype are [NEEDS INFORMATION].
+hose diameter and chassis dimensions of the prototype are 
 
 ## 4. Electrical Connections
 
-Diagram files: `hardware/schematics/drive-wiring-diagram.png`,
-`hardware/schematics/fire-response-schematic.png`, `hardware/pcb/pcb-layout.png`.
-
+![skematik]({65428266-17C4-45E4-A11C-BDCD0A35CF6A}.png)
+![skematik rc car]({CF030220-2D98-4740-B6B6-2ED9B761ADA1}.png)
 ### 4.1 Fire-response module pin-out (Report, section 3.2)
 
 | Device | Device pin | ESP32 / supply connection |
@@ -172,24 +133,8 @@ The pump is off while the relay coil is not energised (normally-open contact).
 | Right enable / IN1 / IN2 | - | - | 22 / 16 / 17 |
 | Left enable / IN1 / IN2 | - | - | 23 / 18 / 19 |
 
-(Derived) Only the flame-sensor pin agrees between the schematic and the fire-response sketch. If both
-sketches ran on one ESP32, GPIO 18, 19 and 23 would be assigned twice. The schematic would also overlap
-the drive sketch on GPIO 16 (Servo 2 vs. right IN1) and GPIO 19 (relay IN vs. left IN2).
 
-[NEEDS INFORMATION] Pin map actually wired on the prototype.
 
-### 4.5 Electrical review notes
-
-- (Note) **Sensor output level.** The flame sensor is powered from 5 V (4.1) and its signal goes to
-  GPIO34. ESP32 GPIOs are 3.3 V devices and are not 5 V tolerant. Verify the module output swing; if it
-  can exceed 3.3 V, power the module from 3.3 V or add a divider.
-- (Note) **Pump back-EMF.** The relay-module flyback diode protects the relay coil. A diode across the
-  pump terminals is the usual protection for pump switching transients.
-- (Note) **5 V rail.** The source of the 5 V rail (L298N regulator, buck converter or other), and
-  whether servos, relay and pump share it, is not documented. Servo and pump current peaks can disturb
-  a shared rail. [NEEDS INFORMATION]
-- (Note) **Battery label.** The block diagram in the report labels the battery "2,4 volt", which does
-  not match the 2x 18650 series pack (7.4-8.4 V). Treated here as a labelling error.
 
 ## 5. Software Architecture
 
@@ -241,25 +186,7 @@ the PWM channel. `loop()` calls `Dabble.processInput()` and maps the D-pad as fo
 
 ### 6.1 Designed operating sequence
 
-Redrawn from the flowchart in the report (Fig. 3.1).
-
-```mermaid
-flowchart TD
-    A([Start]) --> B["Initialise pins<br/>Servos to 90 deg<br/>Relay and pump off"]
-    B --> C["Connect to Dabble"]
-    C --> D["Operator drives robot<br/>from Dabble gamepad"]
-    D --> E["Servo 1 sweeps flame sensor<br/>0 to 180 deg"]
-    E --> F{"Flame detected?"}
-    F -- No --> E
-    F -- Yes --> G["Store sweep angle<br/>Stop Servo 1"]
-    G --> H["Servo 2 moves to stored angle"]
-    H --> I["Relay on, pump on"]
-    I --> J{"Flame still detected?"}
-    J -- Yes --> I
-    J -- No --> K["Relay off, pump off"]
-    K --> L["Servo 2 returns to 90 deg"]
-    L --> E
-```
+![flow chart](image-3.png)
 
 ### 6.2 Implemented fire-response logic
 
@@ -339,12 +266,7 @@ recorded and are [NEEDS INFORMATION].
 | T5 | Automatic suppression | Robot driven to flame, 7 trials | Detection, pump, times |
 | T6 | Overall performance | Aggregate of T5 | Success rates, mean times |
 
-Common method (Report 4.2): start the system, apply the flame source, observe the response and record
-the outcome. Flame source for T2: candle. Flame source for T5: [NEEDS INFORMATION] (procedure text is
-incomplete in the report).
 
-Not recorded in the report: ambient light, sensor sensitivity setting, trials per distance, how times
-were measured, how servo angle was compared, water volume and spray distance, Bluetooth range.
 
 ## 9. Experimental Results
 
@@ -444,7 +366,6 @@ Diagnostic guide (Derived from firmware review):
 | Nozzle misses flame | Sensor-nozzle offset, servo mounting | Calibrate angle offset |
 | No Bluetooth device appears | Sketch not running, wrong name | Look for `MyBluetoothCar` |
 
-[NEEDS INFORMATION] Problems actually encountered and solved during construction.
 
 ## 12. Known Issues and Open Items
 
@@ -459,19 +380,4 @@ Diagnostic guide (Derived from firmware review):
 | K7 | `ledcSetup()` API is core 2.x only | Pin core version or port to core 3.x |
 | K8 | 5 V rail and pump supply undocumented | Document power tree |
 
-## 13. Firmware Source Index and References
 
-Firmware listings are in the original report appendix: flame scan and pump sketch (appendix pp. 33-35),
-Dabble drive controller sketch (appendix pp. 35-38). Repository paths:
-
-- `software/fire_response/fire_response.ino`
-- `software/drive_controller/drive_controller.ino`
-
-Selected references from the report bibliography:
-
-- Espressif Systems, *ESP32 Series Datasheet*, 2023.
-- Fraden, J., *Handbook of Modern Sensors: Physics, Designs, and Applications*, Springer, 2010.
-- Safrianti, E., Amri, R., Budiman, S., "Prototype Robot Pemadam Api Beroda Menggunakan Teknik
-  Navigasi Wall Follower", Jurnal Rekayasa Elektrika 10(2), 83-91, 2012.
-- Sari, N. P., et al., "Design and Implementation of Fire Fighting Robot with Flame Sensor and
-  Ultrasonic Sensor", Journal of Robotics and Control, 2021.
